@@ -80,7 +80,8 @@ class AppDatabase extends _$AppDatabase {
   /// Fetches a contact by [serverId] regardless of [isDeleted] status.
   Future<Contact?> getContactByServerId(int serverId) async {
     final row = await (select(contactsTable)
-          ..where((t) => t.serverId.equals(serverId)))
+          ..where((t) => t.serverId.equals(serverId))
+          ..limit(1))
         .getSingleOrNull();
     return row == null ? null : _mapContactRow(row);
   }
@@ -101,16 +102,20 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Upserts contacts fetched from the remote API without overwriting unsynced
-  /// local edits or restoring locally deleted rows.
+  /// local edits, locally overridden contacts, or restoring deleted rows.
   Future<void> upsertContactsFromApi(List<Contact> remoteContacts) async {
     await transaction(() async {
       for (final remote in remoteContacts) {
-        final existing = remote.serverId != null
-            ? await getContactByServerId(remote.serverId!)
-            : await getContactByLocalId(remote.localId);
+        final existingByLocal = await getContactByLocalId(remote.localId);
+        final existing = existingByLocal ??
+            (remote.serverId != null
+                ? await getContactByServerId(remote.serverId!)
+                : null);
 
         if (existing != null &&
-            (existing.syncStatus != SyncStatus.synced || existing.isDeleted)) {
+            (existing.syncStatus != SyncStatus.synced ||
+                existing.hasLocalOverride ||
+                existing.isDeleted)) {
           continue;
         }
 
@@ -224,6 +229,7 @@ class AppDatabase extends _$AppDatabase {
       company: row.company,
       jobTitle: row.jobTitle,
       syncStatus: row.syncStatus,
+      hasLocalOverride: row.hasLocalOverride,
       isDeleted: row.isDeleted,
       updatedAt: row.updatedAt.toUtc(),
     );
@@ -241,6 +247,7 @@ class AppDatabase extends _$AppDatabase {
       company: Value(contact.company),
       jobTitle: Value(contact.jobTitle),
       syncStatus: Value(contact.syncStatus),
+      hasLocalOverride: Value(contact.hasLocalOverride),
       isDeleted: Value(contact.isDeleted),
       updatedAt: Value(contact.updatedAt),
     );

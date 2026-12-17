@@ -114,6 +114,21 @@ class $ContactsTableTable extends ContactsTable
         requiredDuringInsert: false,
         defaultValue: Constant(SyncStatus.synced.name),
       ).withConverter<SyncStatus>($ContactsTableTable.$convertersyncStatus);
+  static const VerificationMeta _hasLocalOverrideMeta = const VerificationMeta(
+    'hasLocalOverride',
+  );
+  @override
+  late final GeneratedColumn<bool> hasLocalOverride = GeneratedColumn<bool>(
+    'has_local_override',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("has_local_override" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _isDeletedMeta = const VerificationMeta(
     'isDeleted',
   );
@@ -152,6 +167,7 @@ class $ContactsTableTable extends ContactsTable
     company,
     jobTitle,
     syncStatus,
+    hasLocalOverride,
     isDeleted,
     updatedAt,
   ];
@@ -231,6 +247,15 @@ class $ContactsTableTable extends ContactsTable
         jobTitle.isAcceptableOrUnknown(data['job_title']!, _jobTitleMeta),
       );
     }
+    if (data.containsKey('has_local_override')) {
+      context.handle(
+        _hasLocalOverrideMeta,
+        hasLocalOverride.isAcceptableOrUnknown(
+          data['has_local_override']!,
+          _hasLocalOverrideMeta,
+        ),
+      );
+    }
     if (data.containsKey('is_deleted')) {
       context.handle(
         _isDeletedMeta,
@@ -296,6 +321,10 @@ class $ContactsTableTable extends ContactsTable
           data['${effectivePrefix}sync_status'],
         )!,
       ),
+      hasLocalOverride: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}has_local_override'],
+      )!,
       isDeleted: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_deleted'],
@@ -327,6 +356,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
   final String? company;
   final String? jobTitle;
   final SyncStatus syncStatus;
+  final bool hasLocalOverride;
   final bool isDeleted;
   final DateTime updatedAt;
   const ContactRow({
@@ -340,6 +370,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     this.company,
     this.jobTitle,
     required this.syncStatus,
+    required this.hasLocalOverride,
     required this.isDeleted,
     required this.updatedAt,
   });
@@ -368,6 +399,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
         $ContactsTableTable.$convertersyncStatus.toSql(syncStatus),
       );
     }
+    map['has_local_override'] = Variable<bool>(hasLocalOverride);
     map['is_deleted'] = Variable<bool>(isDeleted);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -393,6 +425,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
           ? const Value.absent()
           : Value(jobTitle),
       syncStatus: Value(syncStatus),
+      hasLocalOverride: Value(hasLocalOverride),
       isDeleted: Value(isDeleted),
       updatedAt: Value(updatedAt),
     );
@@ -416,6 +449,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
       syncStatus: $ContactsTableTable.$convertersyncStatus.fromJson(
         serializer.fromJson<String>(json['syncStatus']),
       ),
+      hasLocalOverride: serializer.fromJson<bool>(json['hasLocalOverride']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -436,6 +470,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
       'syncStatus': serializer.toJson<String>(
         $ContactsTableTable.$convertersyncStatus.toJson(syncStatus),
       ),
+      'hasLocalOverride': serializer.toJson<bool>(hasLocalOverride),
       'isDeleted': serializer.toJson<bool>(isDeleted),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -452,6 +487,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     Value<String?> company = const Value.absent(),
     Value<String?> jobTitle = const Value.absent(),
     SyncStatus? syncStatus,
+    bool? hasLocalOverride,
     bool? isDeleted,
     DateTime? updatedAt,
   }) => ContactRow(
@@ -465,6 +501,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     company: company.present ? company.value : this.company,
     jobTitle: jobTitle.present ? jobTitle.value : this.jobTitle,
     syncStatus: syncStatus ?? this.syncStatus,
+    hasLocalOverride: hasLocalOverride ?? this.hasLocalOverride,
     isDeleted: isDeleted ?? this.isDeleted,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -482,6 +519,9 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
       syncStatus: data.syncStatus.present
           ? data.syncStatus.value
           : this.syncStatus,
+      hasLocalOverride: data.hasLocalOverride.present
+          ? data.hasLocalOverride.value
+          : this.hasLocalOverride,
       isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -500,6 +540,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
           ..write('company: $company, ')
           ..write('jobTitle: $jobTitle, ')
           ..write('syncStatus: $syncStatus, ')
+          ..write('hasLocalOverride: $hasLocalOverride, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -518,6 +559,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
     company,
     jobTitle,
     syncStatus,
+    hasLocalOverride,
     isDeleted,
     updatedAt,
   );
@@ -535,6 +577,7 @@ class ContactRow extends DataClass implements Insertable<ContactRow> {
           other.company == this.company &&
           other.jobTitle == this.jobTitle &&
           other.syncStatus == this.syncStatus &&
+          other.hasLocalOverride == this.hasLocalOverride &&
           other.isDeleted == this.isDeleted &&
           other.updatedAt == this.updatedAt);
 }
@@ -550,6 +593,7 @@ class ContactsTableCompanion extends UpdateCompanion<ContactRow> {
   final Value<String?> company;
   final Value<String?> jobTitle;
   final Value<SyncStatus> syncStatus;
+  final Value<bool> hasLocalOverride;
   final Value<bool> isDeleted;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -564,6 +608,7 @@ class ContactsTableCompanion extends UpdateCompanion<ContactRow> {
     this.company = const Value.absent(),
     this.jobTitle = const Value.absent(),
     this.syncStatus = const Value.absent(),
+    this.hasLocalOverride = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -579,6 +624,7 @@ class ContactsTableCompanion extends UpdateCompanion<ContactRow> {
     this.company = const Value.absent(),
     this.jobTitle = const Value.absent(),
     this.syncStatus = const Value.absent(),
+    this.hasLocalOverride = const Value.absent(),
     this.isDeleted = const Value.absent(),
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
@@ -599,6 +645,7 @@ class ContactsTableCompanion extends UpdateCompanion<ContactRow> {
     Expression<String>? company,
     Expression<String>? jobTitle,
     Expression<String>? syncStatus,
+    Expression<bool>? hasLocalOverride,
     Expression<bool>? isDeleted,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -614,6 +661,7 @@ class ContactsTableCompanion extends UpdateCompanion<ContactRow> {
       if (company != null) 'company': company,
       if (jobTitle != null) 'job_title': jobTitle,
       if (syncStatus != null) 'sync_status': syncStatus,
+      if (hasLocalOverride != null) 'has_local_override': hasLocalOverride,
       if (isDeleted != null) 'is_deleted': isDeleted,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -631,6 +679,7 @@ class ContactsTableCompanion extends UpdateCompanion<ContactRow> {
     Value<String?>? company,
     Value<String?>? jobTitle,
     Value<SyncStatus>? syncStatus,
+    Value<bool>? hasLocalOverride,
     Value<bool>? isDeleted,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
@@ -646,6 +695,7 @@ class ContactsTableCompanion extends UpdateCompanion<ContactRow> {
       company: company ?? this.company,
       jobTitle: jobTitle ?? this.jobTitle,
       syncStatus: syncStatus ?? this.syncStatus,
+      hasLocalOverride: hasLocalOverride ?? this.hasLocalOverride,
       isDeleted: isDeleted ?? this.isDeleted,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -687,6 +737,9 @@ class ContactsTableCompanion extends UpdateCompanion<ContactRow> {
         $ContactsTableTable.$convertersyncStatus.toSql(syncStatus.value),
       );
     }
+    if (hasLocalOverride.present) {
+      map['has_local_override'] = Variable<bool>(hasLocalOverride.value);
+    }
     if (isDeleted.present) {
       map['is_deleted'] = Variable<bool>(isDeleted.value);
     }
@@ -712,6 +765,7 @@ class ContactsTableCompanion extends UpdateCompanion<ContactRow> {
           ..write('company: $company, ')
           ..write('jobTitle: $jobTitle, ')
           ..write('syncStatus: $syncStatus, ')
+          ..write('hasLocalOverride: $hasLocalOverride, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -1287,6 +1341,7 @@ typedef $$ContactsTableTableCreateCompanionBuilder =
       Value<String?> company,
       Value<String?> jobTitle,
       Value<SyncStatus> syncStatus,
+      Value<bool> hasLocalOverride,
       Value<bool> isDeleted,
       required DateTime updatedAt,
       Value<int> rowid,
@@ -1303,6 +1358,7 @@ typedef $$ContactsTableTableUpdateCompanionBuilder =
       Value<String?> company,
       Value<String?> jobTitle,
       Value<SyncStatus> syncStatus,
+      Value<bool> hasLocalOverride,
       Value<bool> isDeleted,
       Value<DateTime> updatedAt,
       Value<int> rowid,
@@ -1366,6 +1422,11 @@ class $$ContactsTableTableFilterComposer
   get syncStatus => $composableBuilder(
     column: $table.syncStatus,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<bool> get hasLocalOverride => $composableBuilder(
+    column: $table.hasLocalOverride,
+    builder: (column) => ColumnFilters(column),
   );
 
   ColumnFilters<bool> get isDeleted => $composableBuilder(
@@ -1438,6 +1499,11 @@ class $$ContactsTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get hasLocalOverride => $composableBuilder(
+    column: $table.hasLocalOverride,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isDeleted => $composableBuilder(
     column: $table.isDeleted,
     builder: (column) => ColumnOrderings(column),
@@ -1491,6 +1557,11 @@ class $$ContactsTableTableAnnotationComposer
         builder: (column) => column,
       );
 
+  GeneratedColumn<bool> get hasLocalOverride => $composableBuilder(
+    column: $table.hasLocalOverride,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get isDeleted =>
       $composableBuilder(column: $table.isDeleted, builder: (column) => column);
 
@@ -1539,6 +1610,7 @@ class $$ContactsTableTableTableManager
                 Value<String?> company = const Value.absent(),
                 Value<String?> jobTitle = const Value.absent(),
                 Value<SyncStatus> syncStatus = const Value.absent(),
+                Value<bool> hasLocalOverride = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -1553,6 +1625,7 @@ class $$ContactsTableTableTableManager
                 company: company,
                 jobTitle: jobTitle,
                 syncStatus: syncStatus,
+                hasLocalOverride: hasLocalOverride,
                 isDeleted: isDeleted,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -1569,6 +1642,7 @@ class $$ContactsTableTableTableManager
                 Value<String?> company = const Value.absent(),
                 Value<String?> jobTitle = const Value.absent(),
                 Value<SyncStatus> syncStatus = const Value.absent(),
+                Value<bool> hasLocalOverride = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -1583,6 +1657,7 @@ class $$ContactsTableTableTableManager
                 company: company,
                 jobTitle: jobTitle,
                 syncStatus: syncStatus,
+                hasLocalOverride: hasLocalOverride,
                 isDeleted: isDeleted,
                 updatedAt: updatedAt,
                 rowid: rowid,

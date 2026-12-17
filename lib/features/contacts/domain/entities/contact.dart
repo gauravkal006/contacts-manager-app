@@ -20,6 +20,7 @@ abstract class Contact with _$Contact {
     String? company,
     String? jobTitle,
     @Default(SyncStatus.synced) SyncStatus syncStatus,
+    @Default(false) bool hasLocalOverride,
     @Default(false) bool isDeleted,
     required DateTime updatedAt,
   }) = _Contact;

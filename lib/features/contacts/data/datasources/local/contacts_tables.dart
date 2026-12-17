@@ -28,6 +28,9 @@ class ContactsTable extends Table {
   TextColumn get syncStatus =>
       textEnum<SyncStatus>().withDefault(Constant(SyncStatus.synced.name))();
 
+  BoolColumn get hasLocalOverride =>
+      boolean().withDefault(const Constant(false))();
+
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
 
   DateTimeColumn get updatedAt => dateTime()();
