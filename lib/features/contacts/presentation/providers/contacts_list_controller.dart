@@ -11,6 +11,12 @@ final contactsStreamProvider = StreamProvider<List<Contact>>((ref) {
   return ref.watch(contactsRepositoryProvider).watchContacts();
 });
 
+/// Watches a single visible contact by [localId] from the local Drift database.
+final contactByIdStreamProvider =
+    StreamProvider.family<Contact?, String>((ref, localId) {
+  return ref.watch(contactsRepositoryProvider).watchContactById(localId);
+});
+
 /// Pagination and network fetch state for the contacts list.
 class ContactsPaginationState {
   const ContactsPaginationState({

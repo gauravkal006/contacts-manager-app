@@ -1,7 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../features/contacts/presentation/pages/contact_detail_page.dart';
+import '../../features/contacts/presentation/pages/contact_form_page.dart';
 import '../../features/contacts/presentation/pages/contacts_list_page.dart';
 
 /// Named route paths used across the application.
@@ -36,20 +38,14 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.contacts}) {
       GoRoute(
         path: AppRoutes.contactNew,
         name: 'contact-new',
-        builder: (context, state) => const _RoutePlaceholderPage(
-          title: 'New Contact',
-          subtitle: 'Create contact form will be implemented in Module 6.',
-        ),
+        builder: (context, state) => const ContactFormPage(),
       ),
       GoRoute(
         path: AppRoutes.contactDetail,
         name: 'contact-detail',
         builder: (context, state) {
           final id = state.pathParameters['id'] ?? '';
-          return _RoutePlaceholderPage(
-            title: 'Contact Detail',
-            subtitle: 'Contact ID: $id (Module 6)',
-          );
+          return ContactDetailPage(localId: id);
         },
       ),
       GoRoute(
@@ -57,10 +53,7 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.contacts}) {
         name: 'contact-edit',
         builder: (context, state) {
           final id = state.pathParameters['id'] ?? '';
-          return _RoutePlaceholderPage(
-            title: 'Edit Contact',
-            subtitle: 'Editing contact ID: $id (Module 6)',
-          );
+          return ContactFormPage(localId: id);
         },
       ),
     ],
@@ -89,31 +82,4 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.contacts}) {
       ),
     ),
   );
-}
-
-class _RoutePlaceholderPage extends StatelessWidget {
-  const _RoutePlaceholderPage({
-    required this.title,
-    required this.subtitle,
-  });
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-        ),
-      ),
-    );
-  }
 }

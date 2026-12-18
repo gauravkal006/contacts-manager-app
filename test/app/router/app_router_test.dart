@@ -20,24 +20,41 @@ void main() {
 
   group('createAppRouter', () {
     testWidgets('navigates to detail and edit routes', (tester) async {
+      final mockRepo = MockContactsRepository();
+      final sample = Contact(
+        localId: '42',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        email: 'ada@example.com',
+        phone: '555-0142',
+        updatedAt: DateTime.utc(2026, 1, 1),
+      );
+      when(() => mockRepo.watchContactById('42'))
+          .thenAnswer((_) => Stream.value(sample));
+
       final router = createAppRouter(initialLocation: AppRoutes.detailPath('42'));
 
       await tester.pumpWidget(
-        MaterialApp.router(
-          theme: AppTheme.light,
-          routerConfig: router,
+        ProviderScope(
+          overrides: [
+            contactsRepositoryProvider.overrideWithValue(mockRepo),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            routerConfig: router,
+          ),
         ),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('Contact Detail'), findsOneWidget);
-      expect(find.text('Contact ID: 42 (Module 6)'), findsOneWidget);
+      expect(find.text('Ada Lovelace'), findsOneWidget);
 
       router.go(AppRoutes.editPath('42'));
       await tester.pumpAndSettle();
 
       expect(find.text('Edit Contact'), findsOneWidget);
-      expect(find.text('Editing contact ID: 42 (Module 6)'), findsOneWidget);
+      expect(find.text('Ada'), findsOneWidget);
     });
 
     testWidgets('shows fallback page for unknown route and returns home', (

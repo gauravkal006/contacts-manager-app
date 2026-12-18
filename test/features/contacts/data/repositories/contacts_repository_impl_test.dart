@@ -157,23 +157,100 @@ void main() {
       expect(contacts.map((c) => c.firstName), containsAll(['Alice', 'Bob']));
     });
 
-    test('editing then deleting an offline-created contact removes it cleanly',
+    test('creating offline saves as pending and enqueues create op', () async {
+      final created = await repository.createContact(
+        firstName: 'Offline',
+        lastName: 'Creator',
+        email: 'offline@example.com',
+        phone: '555-0199',
+      );
+
+      expect(created.serverId, isNull);
+      expect(created.syncStatus, SyncStatus.pending);
+      expect(created.hasLocalOverride, isTrue);
+
+      final ops = await db.getPendingOperations();
+      expect(ops, hasLength(1));
+      expect(ops.single.contactLocalId, created.localId);
+      expect(ops.single.operationType, OperationType.create);
+    });
+
+    test('editing not-yet-synced contact updates its existing queued create',
         () async {
       final created = await repository.createContact(
         firstName: 'Draft',
         lastName: 'User',
         email: 'draft@example.com',
-        phone: '000',
+        phone: '555-0100',
       );
 
-      await repository.updateContact(created.copyWith(firstName: 'Draft2'));
-      var ops = await db.getPendingOperations();
+      final updated = await repository.updateContact(
+        created.copyWith(firstName: 'UpdatedDraft', email: 'new@example.com'),
+      );
+
+      expect(updated.syncStatus, SyncStatus.pending);
+      final ops = await db.getPendingOperations();
       expect(ops, hasLength(1));
       expect(ops.single.operationType, OperationType.create);
+      expect(ops.single.payloadJson, contains('UpdatedDraft'));
+      expect(ops.single.payloadJson, contains('new@example.com'));
+    });
+
+    test(
+        'deleting not-yet-synced contact removes it and cancels queued create without calling server',
+        () async {
+      when(() => mockNetwork.isConnected).thenAnswer((_) async => true);
+
+      final created = await repository.createContact(
+        firstName: 'Temp',
+        lastName: 'User',
+        email: 'temp@example.com',
+        phone: '555-0101',
+      );
 
       await repository.deleteContact(created.localId);
       expect(await db.getPendingOperations(), isEmpty);
       expect(await repository.watchContacts().first, isEmpty);
+
+      await repository.syncPendingOperations();
+      verifyNever(() => mockRemote.createContact(any()));
+      verifyNever(() => mockRemote.deleteContact(any()));
+    });
+
+    test('editing a synced contact queues one update operation', () async {
+      when(() => mockNetwork.isConnected).thenAnswer((_) async => true);
+      when(() => mockRemote.fetchContacts(limit: 20, skip: 0))
+          .thenAnswer((_) async => serverPage(id: 5, firstName: 'Synced'));
+
+      await repository.refreshContacts();
+      final synced = (await repository.watchContacts().first).single;
+
+      final updated = await repository.updateContact(
+        synced.copyWith(firstName: 'EditedName'),
+      );
+
+      expect(updated.syncStatus, SyncStatus.pending);
+      final ops = await db.getPendingOperations();
+      expect(ops, hasLength(1));
+      expect(ops.single.contactLocalId, synced.localId);
+      expect(ops.single.operationType, OperationType.update);
+    });
+
+    test('deleting a synced contact queues one delete operation', () async {
+      when(() => mockNetwork.isConnected).thenAnswer((_) async => true);
+      when(() => mockRemote.fetchContacts(limit: 20, skip: 0))
+          .thenAnswer((_) async => serverPage(id: 6, firstName: 'ToDelete'));
+
+      await repository.refreshContacts();
+      final synced = (await repository.watchContacts().first).single;
+
+      await repository.deleteContact(synced.localId);
+
+      expect(await repository.watchContacts().first, isEmpty);
+      final ops = await db.getPendingOperations();
+      expect(ops, hasLength(1));
+      expect(ops.single.contactLocalId, synced.localId);
+      expect(ops.single.operationType, OperationType.delete);
     });
 
     test('marks contact failed and records retry metadata when sync fails',
