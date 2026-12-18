@@ -122,5 +122,96 @@ void main() {
         ),
       );
     });
+
+    test('searchContacts, createContact, and updateContact parse DTOs',
+        () async {
+      when(
+        () => mockDio.get<Map<String, dynamic>>(
+          '/users/search',
+          queryParameters: {'q': 'emily', 'limit': 20, 'skip': 0},
+          cancelToken: any(named: 'cancelToken'),
+        ),
+      ).thenAnswer(
+        (_) async => Response<Map<String, dynamic>>(
+          requestOptions: RequestOptions(path: '/users/search'),
+          statusCode: 200,
+          data: {
+            'users': [
+              {'id': 1, 'firstName': 'Emily', 'lastName': 'Johnson'},
+            ],
+            'total': 1,
+            'skip': 0,
+            'limit': 20,
+          },
+        ),
+      );
+
+      final searchRes = await dataSource.searchContacts(query: 'emily');
+      expect(searchRes.users.single.firstName, 'Emily');
+
+      when(
+        () => mockDio.post<Map<String, dynamic>>(
+          '/users/add',
+          data: {'firstName': 'Ada'},
+        ),
+      ).thenAnswer(
+        (_) async => Response<Map<String, dynamic>>(
+          requestOptions: RequestOptions(path: '/users/add'),
+          statusCode: 201,
+          data: {'id': 209, 'firstName': 'Ada'},
+        ),
+      );
+
+      final created = await dataSource.createContact({'firstName': 'Ada'});
+      expect(created.id, 209);
+
+      when(
+        () => mockDio.put<Map<String, dynamic>>(
+          '/users/1',
+          data: {'firstName': 'Ada2'},
+        ),
+      ).thenAnswer(
+        (_) async => Response<Map<String, dynamic>>(
+          requestOptions: RequestOptions(path: '/users/1'),
+          statusCode: 200,
+          data: {'id': 1, 'firstName': 'Ada2'},
+        ),
+      );
+
+      final updated = await dataSource.updateContact(1, {'firstName': 'Ada2'});
+      expect(updated.firstName, 'Ada2');
+    });
+
+    test('maps cancel and unknown DioException types cleanly', () async {
+      when(
+        () => mockDio.get<Map<String, dynamic>>(
+          '/users/search',
+          queryParameters: any(named: 'queryParameters'),
+          cancelToken: any(named: 'cancelToken'),
+        ),
+      ).thenThrow(
+        DioException(
+          requestOptions: RequestOptions(path: '/users/search'),
+          type: DioExceptionType.cancel,
+        ),
+      );
+
+      await expectLater(
+        dataSource.searchContacts(query: 'q'),
+        throwsA(isA<CancelledFailure>()),
+      );
+
+      when(() => mockDio.get<Map<String, dynamic>>('/users/1')).thenThrow(
+        DioException(
+          requestOptions: RequestOptions(path: '/users/1'),
+          type: DioExceptionType.unknown,
+        ),
+      );
+
+      await expectLater(
+        dataSource.fetchContactById(1),
+        throwsA(isA<NetworkFailure>()),
+      );
+    });
   });
 }

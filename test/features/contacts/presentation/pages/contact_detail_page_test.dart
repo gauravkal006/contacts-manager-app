@@ -120,5 +120,36 @@ void main() {
 
       verify(() => mockRepo.deleteContact('c2')).called(1);
     });
+
+    testWidgets('handles landscape rotation and large text without overflow',
+        (tester) async {
+      tester.view.physicalSize = const Size(640, 320);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final contact = Contact(
+        localId: 'c3',
+        firstName: 'Long-Landscape-Name',
+        lastName: 'With-Many-Characters',
+        email: 'landscape.user@example.com',
+        phone: '+1 555-0199',
+        company: 'Very Long Company Name Incorporated',
+        jobTitle: 'Senior Principal Systems Architect',
+        updatedAt: DateTime.utc(2026, 1, 1),
+      );
+      when(() => mockRepo.watchContactById('c3'))
+          .thenAnswer((_) => Stream.value(contact));
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.8)),
+          child: buildDetailApp('c3'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
   });
 }
