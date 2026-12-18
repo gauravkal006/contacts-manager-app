@@ -1,7 +1,14 @@
 import 'package:contacts_manager_app/app/router/app_router.dart';
 import 'package:contacts_manager_app/app/theme/app_theme.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:contacts_manager_app/features/contacts/domain/entities/contact.dart';
+import 'package:contacts_manager_app/features/contacts/domain/repositories/contacts_repository.dart';
+import 'package:contacts_manager_app/features/contacts/presentation/providers/contacts_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+
+class MockContactsRepository extends Mock implements ContactsRepository {}
 
 void main() {
   group('AppRoutes helpers', () {
@@ -36,12 +43,23 @@ void main() {
     testWidgets('shows fallback page for unknown route and returns home', (
       tester,
     ) async {
+      final mockRepo = MockContactsRepository();
+      when(() => mockRepo.watchContacts())
+          .thenAnswer((_) => Stream.value(const <Contact>[]));
+      when(() => mockRepo.fetchNextPage(limit: 20, skip: 0))
+          .thenAnswer((_) async => 0);
+
       final router = createAppRouter(initialLocation: '/unknown-route');
 
       await tester.pumpWidget(
-        MaterialApp.router(
-          theme: AppTheme.light,
-          routerConfig: router,
+        ProviderScope(
+          overrides: [
+            contactsRepositoryProvider.overrideWithValue(mockRepo),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            routerConfig: router,
+          ),
         ),
       );
       await tester.pumpAndSettle();
