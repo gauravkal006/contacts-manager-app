@@ -61,12 +61,18 @@ class ContactsRepositoryImpl implements ContactsRepository {
   }
 
   @override
-  Future<void> searchRemoteAndCache(String query) async {
+  Future<void> searchRemoteAndCache(
+    String query, {
+    bool Function()? isStale,
+  }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty || !await _networkInfo.isConnected) {
       return;
     }
     final response = await _remote.searchContacts(query: trimmed);
+    if (isStale?.call() ?? false) {
+      return;
+    }
     final contacts = response.users.map((dto) => dto.toDomain()).toList();
     await _db.upsertContactsFromApi(contacts);
   }

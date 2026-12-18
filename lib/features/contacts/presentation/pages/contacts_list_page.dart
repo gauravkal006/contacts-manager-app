@@ -1,10 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../domain/entities/contact.dart';
 import '../providers/contacts_list_controller.dart';
+import '../providers/contacts_search_controller.dart';
 import '../widgets/contact_list_tile.dart';
 
 /// Main contacts list screen backed strictly by the local Drift watch stream.
@@ -17,6 +18,7 @@ class ContactsListPage extends ConsumerStatefulWidget {
 
 class _ContactsListPageState extends ConsumerState<ContactsListPage> {
   final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -32,11 +34,14 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
+    if (ref.read(contactsSearchControllerProvider).isSearching) return;
+
     final position = _scrollController.position;
     if (position.pixels >= position.maxScrollExtent - 200) {
       ref.read(contactsListControllerProvider.notifier).loadNextPage();
@@ -44,6 +49,14 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
   }
 
   Future<void> _onRefresh() async {
+    final searchState = ref.read(contactsSearchControllerProvider);
+    if (searchState.isSearching) {
+      await ref
+          .read(contactsSearchControllerProvider.notifier)
+          .refreshCurrentSearch();
+      return;
+    }
+
     final error =
         await ref.read(contactsListControllerProvider.notifier).refresh();
     if (error != null && mounted) {
@@ -53,24 +66,60 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
     }
   }
 
+  void _clearSearch() {
+    _searchController.clear();
+    ref.read(contactsSearchControllerProvider.notifier).clearSearch();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final contactsAsync = ref.watch(contactsStreamProvider);
+    final contactsAsync = ref.watch(visibleContactsStreamProvider);
     final pagination = ref.watch(contactsListControllerProvider);
+    final searchState = ref.watch(contactsSearchControllerProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Contacts'),
       ),
-      body: contactsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _ErrorStateView(
-          icon: Icons.storage_outlined,
-          title: 'Failed to load local contacts',
-          message: error.toString(),
-          onRetry: () => ref.invalidate(contactsStreamProvider),
-        ),
-        data: (contacts) => _buildContent(context, contacts, pagination),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) => ref
+                  .read(contactsSearchControllerProvider.notifier)
+                  .onQueryChanged(value),
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Search by name or email',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: searchState.rawQuery.isNotEmpty
+                    ? IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: _clearSearch,
+                        icon: const Icon(Icons.close),
+                      )
+                    : null,
+              ),
+            ),
+          ),
+          if (searchState.isSearchingRemote)
+            const LinearProgressIndicator(minHeight: 2),
+          Expanded(
+            child: contactsAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => _ErrorStateView(
+                icon: Icons.storage_outlined,
+                title: 'Failed to load local contacts',
+                message: error.toString(),
+                onRetry: () => ref.invalidate(visibleContactsStreamProvider),
+              ),
+              data: (contacts) =>
+                  _buildContent(context, contacts, pagination, searchState),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => context.push(AppRoutes.contactNew),
@@ -84,8 +133,15 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
     BuildContext context,
     List<Contact> contacts,
     ContactsPaginationState pagination,
+    ContactsSearchState searchState,
   ) {
     if (contacts.isEmpty) {
+      if (searchState.isSearching) {
+        return _EmptySearchView(
+          query: searchState.debouncedQuery,
+          onClear: _clearSearch,
+        );
+      }
       if (pagination.isInitialLoading) {
         return const Center(child: CircularProgressIndicator());
       }
@@ -107,15 +163,15 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: const [
-            SizedBox(height: 140),
+            SizedBox(height: 120),
             _EmptyContactsView(),
           ],
         ),
       );
     }
 
-    final showFooter =
-        pagination.isLoadingMore || pagination.paginationError != null;
+    final showFooter = !searchState.isSearching &&
+        (pagination.isLoadingMore || pagination.paginationError != null);
     final itemCount = contacts.length + (showFooter ? 1 : 0);
 
     return RefreshIndicator(
@@ -183,6 +239,56 @@ class _EmptyContactsView extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptySearchView extends StatelessWidget {
+  const _EmptySearchView({
+    required this.query,
+    required this.onClear,
+  });
+
+  final String query;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.search_off_rounded,
+              size: 56,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'No matching contacts',
+              style: theme.textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'No contacts found for "$query".',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+              onPressed: onClear,
+              icon: const Icon(Icons.close),
+              label: const Text('Clear search'),
             ),
           ],
         ),

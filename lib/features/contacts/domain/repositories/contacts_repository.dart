@@ -27,7 +27,11 @@ abstract interface class ContactsRepository {
   Future<int> refreshContacts({int limit = 20});
 
   /// Optionally queries the remote search endpoint and caches matches locally.
-  Future<void> searchRemoteAndCache(String query);
+  /// If [isStale] returns `true` after the request completes, caching is skipped.
+  Future<void> searchRemoteAndCache(
+    String query, {
+    bool Function()? isStale,
+  });
 
   /// Creates a contact locally and queues it for sync.
   Future<Contact> createContact({
