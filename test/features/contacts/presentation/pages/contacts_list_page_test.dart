@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:contacts_manager_app/app/theme/app_theme.dart';
 import 'package:contacts_manager_app/core/error/app_failure.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/contact.dart';
+import 'package:contacts_manager_app/features/contacts/domain/entities/pending_operation.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/sync_status.dart';
 import 'package:contacts_manager_app/features/contacts/domain/repositories/contacts_repository.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/pages/contacts_list_page.dart';
@@ -42,6 +43,8 @@ void main() {
     contactsController = StreamController<List<Contact>>.broadcast();
     when(() => mockRepo.watchContacts())
         .thenAnswer((_) => contactsController.stream);
+    when(() => mockRepo.watchPendingOperations())
+        .thenAnswer((_) => Stream.value(const <PendingOperation>[]));
   });
 
   tearDown(() async {
@@ -52,6 +55,7 @@ void main() {
     return ProviderScope(
       overrides: [
         contactsRepositoryProvider.overrideWithValue(mockRepo),
+        isSyncingStreamProvider.overrideWith((_) => Stream.value(false)),
       ],
       child: MaterialApp(
         theme: AppTheme.light,
@@ -181,6 +185,70 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(() => mockRepo.refreshContacts(limit: 20)).called(1);
+    });
+
+    testWidgets('shows pending count and failed Retry banner in list',
+        (tester) async {
+      when(() => mockRepo.fetchNextPage(limit: 20, skip: 0))
+          .thenAnswer((_) async => 1);
+
+      final opsController =
+          StreamController<List<PendingOperation>>.broadcast();
+      addTearDown(opsController.close);
+      when(() => mockRepo.watchPendingOperations())
+          .thenAnswer((_) => opsController.stream);
+
+      var retried = false;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            contactsRepositoryProvider.overrideWithValue(mockRepo),
+            isSyncingStreamProvider.overrideWith((_) => Stream.value(false)),
+            retryFailedSyncActionProvider.overrideWithValue(() async {
+              retried = true;
+            }),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const ContactsListPage(),
+          ),
+        ),
+      );
+      contactsController.add([_contact(id: '1', firstName: 'Emily')]);
+      opsController.add(
+        List.generate(
+          3,
+          (i) => PendingOperation(
+            id: i + 1,
+            contactLocalId: 'c_$i',
+            operationType: OperationType.create,
+            payloadJson: '{}',
+            createdAt: DateTime.utc(2026, 1, 1),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('3 pending'), findsOneWidget);
+      expect(find.text('Sync now'), findsOneWidget);
+
+      opsController.add([
+        PendingOperation(
+          id: 1,
+          contactLocalId: 'c_0',
+          operationType: OperationType.create,
+          payloadJson: '{}',
+          retryCount: 3,
+          lastError: 'Server error',
+          createdAt: DateTime.utc(2026, 1, 1),
+        ),
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 failed'), findsOneWidget);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(retried, isTrue);
     });
   });
 }

@@ -213,6 +213,28 @@ class AppDatabase extends _$AppDatabase {
         .go();
   }
 
+  /// Resets failed operations and failed contacts back to pending for retry.
+  Future<void> resetFailedOperations() async {
+    await transaction(() async {
+      await (update(pendingOperationsTable)
+            ..where((t) => t.retryCount.isBiggerThanValue(0)))
+          .write(
+        const PendingOperationsTableCompanion(
+          retryCount: Value(0),
+          lastError: Value(null),
+          nextRetryAt: Value(null),
+        ),
+      );
+      await (update(contactsTable)
+            ..where((t) => t.syncStatus.equals(SyncStatus.failed.name)))
+          .write(
+        const ContactsTableCompanion(
+          syncStatus: Value(SyncStatus.pending),
+        ),
+      );
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // Mapping & helpers
   // ---------------------------------------------------------------------------

@@ -20,6 +20,7 @@ class ContactsRepositoryImpl implements ContactsRepository {
     required ContactsRemoteDataSource remoteDataSource,
     required this._networkInfo,
     Uuid? uuid,
+    this._onMutationQueued,
   })  : _db = database,
         _remote = remoteDataSource,
         _uuid = uuid ?? const Uuid();
@@ -28,6 +29,7 @@ class ContactsRepositoryImpl implements ContactsRepository {
   final ContactsRemoteDataSource _remote;
   final NetworkInfo _networkInfo;
   final Uuid _uuid;
+  final void Function()? _onMutationQueued;
 
   @override
   Stream<List<Contact>> watchContacts() => _db.watchContacts();
@@ -109,6 +111,7 @@ class ContactsRepositoryImpl implements ContactsRepository {
       payloadJson: jsonEncode(ContactDto.toMutationPayload(contact)),
       createdAt: now,
     );
+    _onMutationQueued?.call();
     return contact;
   }
 
@@ -138,6 +141,7 @@ class ContactsRepositoryImpl implements ContactsRepository {
       payloadJson: jsonEncode(ContactDto.toMutationPayload(updated)),
       createdAt: now,
     );
+    _onMutationQueued?.call();
 
     return updated;
   }
@@ -168,6 +172,7 @@ class ContactsRepositoryImpl implements ContactsRepository {
       payloadJson: jsonEncode(<String, dynamic>{'serverId': existing.serverId}),
       createdAt: now,
     );
+    _onMutationQueued?.call();
   }
 
   @override

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:contacts_manager_app/app/theme/app_theme.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/contact.dart';
+import 'package:contacts_manager_app/features/contacts/domain/entities/pending_operation.dart';
 import 'package:contacts_manager_app/features/contacts/domain/repositories/contacts_repository.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/pages/contacts_list_page.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/providers/contacts_providers.dart';
@@ -30,6 +31,8 @@ void main() {
     mockRepo = MockContactsRepository();
     when(() => mockRepo.fetchNextPage(limit: 20, skip: 0))
         .thenAnswer((_) async => 40);
+    when(() => mockRepo.watchPendingOperations())
+        .thenAnswer((_) => Stream.value(const <PendingOperation>[]));
     when(
       () => mockRepo.searchRemoteAndCache(
         any(),
@@ -42,6 +45,7 @@ void main() {
     return ProviderScope(
       overrides: [
         contactsRepositoryProvider.overrideWithValue(mockRepo),
+        isSyncingStreamProvider.overrideWith((_) => Stream.value(false)),
       ],
       child: MaterialApp(
         theme: AppTheme.light,

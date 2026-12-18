@@ -1,6 +1,7 @@
 import 'package:contacts_manager_app/app/router/app_router.dart';
 import 'package:contacts_manager_app/app/theme/app_theme.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/contact.dart';
+import 'package:contacts_manager_app/features/contacts/domain/entities/pending_operation.dart';
 import 'package:contacts_manager_app/features/contacts/domain/repositories/contacts_repository.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,6 +64,8 @@ void main() {
       final mockRepo = MockContactsRepository();
       when(() => mockRepo.watchContacts())
           .thenAnswer((_) => Stream.value(const <Contact>[]));
+      when(() => mockRepo.watchPendingOperations())
+          .thenAnswer((_) => Stream.value(const <PendingOperation>[]));
       when(() => mockRepo.fetchNextPage(limit: 20, skip: 0))
           .thenAnswer((_) async => 0);
 
@@ -72,6 +75,7 @@ void main() {
         ProviderScope(
           overrides: [
             contactsRepositoryProvider.overrideWithValue(mockRepo),
+            isSyncingStreamProvider.overrideWith((_) => Stream.value(false)),
           ],
           child: MaterialApp.router(
             theme: AppTheme.light,

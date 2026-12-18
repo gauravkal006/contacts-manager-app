@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:contacts_manager_app/app/app.dart';
+import 'package:contacts_manager_app/features/contacts/data/sync/sync_engine.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/contact.dart';
+import 'package:contacts_manager_app/features/contacts/domain/entities/pending_operation.dart';
 import 'package:contacts_manager_app/features/contacts/domain/repositories/contacts_repository.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/providers/contacts_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,13 +13,20 @@ import 'package:mocktail/mocktail.dart';
 
 class MockContactsRepository extends Mock implements ContactsRepository {}
 
+class MockSyncEngine extends Mock implements SyncEngine {}
+
 void main() {
   testWidgets(
       'ContactsManagerApp renders Material 3 shell and navigates to New Contact',
       (tester) async {
     final mockRepo = MockContactsRepository();
+    final mockEngine = MockSyncEngine();
+    when(() => mockEngine.isSyncingStream)
+        .thenAnswer((_) => Stream.value(false));
     when(() => mockRepo.watchContacts())
         .thenAnswer((_) => Stream.value(const <Contact>[]));
+    when(() => mockRepo.watchPendingOperations())
+        .thenAnswer((_) => Stream.value(const <PendingOperation>[]));
     when(() => mockRepo.fetchNextPage(limit: 20, skip: 0))
         .thenAnswer((_) async => 0);
 
@@ -25,6 +34,7 @@ void main() {
       ProviderScope(
         overrides: [
           contactsRepositoryProvider.overrideWithValue(mockRepo),
+          syncEngineProvider.overrideWithValue(mockEngine),
         ],
         child: const ContactsManagerApp(),
       ),

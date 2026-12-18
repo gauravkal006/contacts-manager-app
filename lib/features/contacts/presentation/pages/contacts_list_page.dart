@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../domain/entities/contact.dart';
+import '../../domain/entities/pending_operation.dart';
 import '../providers/contacts_list_controller.dart';
+import '../providers/contacts_providers.dart';
 import '../providers/contacts_search_controller.dart';
 import '../widgets/contact_list_tile.dart';
 
@@ -106,6 +108,7 @@ class _ContactsListPageState extends ConsumerState<ContactsListPage> {
           ),
           if (searchState.isSearchingRemote)
             const LinearProgressIndicator(minHeight: 2),
+          const _SyncStatusBanner(),
           Expanded(
             child: contactsAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -392,5 +395,86 @@ class _PaginationFooter extends StatelessWidget {
     }
 
     return const SizedBox.shrink();
+  }
+}
+
+class _SyncStatusBanner extends ConsumerWidget {
+  const _SyncStatusBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isSyncing = ref.watch(isSyncingStreamProvider).value ?? false;
+    final ops = ref.watch(pendingOperationsStreamProvider).value ??
+        const <PendingOperation>[];
+
+    final failedCount = ops.where((op) => op.retryCount >= 3).length;
+    final pendingCount = ops.length - failedCount;
+
+    if (!isSyncing && pendingCount == 0 && failedCount == 0) {
+      return const SizedBox.shrink();
+    }
+
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final hasFailures = failedCount > 0 && !isSyncing;
+
+    final String label;
+    if (isSyncing) {
+      label = ops.isEmpty ? 'Syncing...' : 'Syncing (${ops.length})...';
+    } else if (failedCount > 0 && pendingCount > 0) {
+      label = '$failedCount failed, $pendingCount pending';
+    } else if (failedCount > 0) {
+      label = '$failedCount failed';
+    } else {
+      label = '$pendingCount pending';
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      color: hasFailures
+          ? colorScheme.errorContainer
+          : colorScheme.surfaceContainerHighest,
+      child: Row(
+        children: [
+          if (isSyncing)
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else
+            Icon(
+              hasFailures ? Icons.error_outline : Icons.schedule,
+              size: 18,
+              color: hasFailures
+                  ? colorScheme.onErrorContainer
+                  : colorScheme.primary,
+            ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: hasFailures
+                    ? colorScheme.onErrorContainer
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          if (!isSyncing && failedCount > 0)
+            TextButton(
+              onPressed: () => ref.read(retryFailedSyncActionProvider)(),
+              child: const Text('Retry'),
+            )
+          else if (!isSyncing && pendingCount > 0)
+            TextButton(
+              onPressed: () => ref.read(syncNowActionProvider)(),
+              child: const Text('Sync now'),
+            ),
+        ],
+      ),
+    );
   }
 }
